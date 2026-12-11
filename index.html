@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d18">
+  <meta name="description" content="Bagan turnamen Mobile Legends SMAN 9 Sidrap yang tersinkron otomatis dari Google Sheets.">
+  <title>Sidrap Arena — Bagan Turnamen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Sidrap Arena, beranda">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="brand-copy"><strong>SIDRAP<span>ARENA</span></strong><small>TOURNAMENT CONTROL</small></span>
+      </a>
+      <div class="topbar-meta">
+        <span class="season-tag">SEASON <b>01</b></span>
+        <span class="connection"><i class="connection-dot"></i><span id="connection-label">MENYIAPKAN SUMBER</span></span>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow"><i></i> MOBILE LEGENDS · SMAN 9 SIDRAP</p>
+          <h1>THE ROAD<br>TO <em>VICTORY</em></h1>
+          <p class="hero-description">Satu arena. Satu juara. Bagan turnamen yang mengikuti jumlah tim terdaftar.</p>
+          <div class="hero-footnote"><span>⌖</span> BRACKET SYSTEM <b>4—7 SQUADS</b></div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="art-ring ring-one"></div><div class="art-ring ring-two"></div>
+          <div class="art-core"><span class="core-glyph">S</span><span class="core-label">ARENA<br>SIDRAP</span></div>
+          <span class="art-coordinate coordinate-one">04°00' S</span><span class="art-coordinate coordinate-two">120°12' E</span>
+          <span class="art-spark spark-one"></span><span class="art-spark spark-two"></span>
+        </div>
+        <div class="hero-index"><span>01</span><i></i><span>BRACKET</span></div>
+      </section>
+
+      <section class="dashboard" aria-label="Informasi turnamen">
+        <div class="metric-card"><span class="metric-label">TIM TERDAFTAR</span><strong id="team-count">—<small> / 7</small></strong><span class="metric-detail" id="team-count-detail">MENUNGGU DATA ROSTER</span></div>
+        <div class="metric-card"><span class="metric-label">FORMAT</span><strong class="metric-word">SINGLE<small> ELIMINATION</small></strong><span class="metric-detail">KALAH SEKALI · GUGUR</span></div>
+        <div class="metric-card metric-sync"><span class="metric-label">PEMBARUAN TERAKHIR</span><strong id="last-updated" class="metric-time">BELUM TERSINKRON</strong><span class="metric-detail">AUTO-SYNC SETIAP 30 DETIK</span></div>
+      </section>
+
+      <section class="source-panel" aria-labelledby="source-title">
+        <div class="source-heading">
+          <div><p class="eyebrow compact"><i></i> LIVE DATA FEED</p><h2 id="source-title">SUMBER <em>TURNAMEN</em></h2></div>
+          <a class="source-lock" href="https://docs.google.com/spreadsheets/d/14twM6J3nbAtGrrl4pd_VY2c2OJlSgsL5f6rpSQKl9NQ/edit" target="_blank" rel="noreferrer"><b>↗</b> GOOGLE SHEETS</a>
+        </div>
+        <form id="source-form" class="source-form">
+          <label class="source-field"><span>GID TAB ROSTER</span><input id="roster-gid" name="rosterGid" inputmode="numeric" autocomplete="off" aria-describedby="roster-help"></label>
+          <label class="source-field"><span>GID TAB HASIL <small>OPSIONAL</small></span><input id="results-gid" name="resultsGid" inputmode="numeric" autocomplete="off" placeholder="Kosongkan jika belum ada"></label>
+          <button class="button button-secondary" type="submit">SIMPAN SUMBER</button>
+          <button id="refresh-button" class="button button-primary" type="button"><span class="refresh-icon" aria-hidden="true">↻</span> SINKRONKAN</button>
+        </form>
+        <p id="roster-help" class="source-help">Tab roster perlu kolom <b>Nama Tim</b>. Masukkan GID tab di URL spreadsheet; tab aktif saat ini masih berisi panduan.</p>
+        <div id="sync-message" class="sync-message" role="status" aria-live="polite"><i class="sync-indicator"></i><span id="sync-message-text">Menghubungkan ke spreadsheet publik…</span></div>
+      </section>
+
+      <section class="bracket-section" aria-labelledby="bracket-title">
+        <div class="section-heading">
+          <div><p class="eyebrow compact"><i></i> THE MATCHUP</p><h2 id="bracket-title">JALUR MENUJU <em>JUARA</em></h2></div>
+          <div class="bracket-legend"><span><i class="legend-dot dot-live"></i> LIVE</span><span><i class="legend-dot dot-done"></i> SELESAI</span></div>
+        </div>
+        <div id="bracket-content" class="bracket-content" aria-live="polite">
+          <div class="empty-state"><div class="empty-emblem" aria-hidden="true">?</div><p class="eyebrow compact"><i></i> ROSTER BELUM TERSEDIA</p><h3>ARENA MENUNGGU<br><em>PARA PENANTANG</em></h3><p>Belum ada data tim pada tab roster. Bagan akan terbentuk otomatis setelah sedikitnya 4 tim terdaftar di spreadsheet.</p><div class="empty-note"><i>i</i><span>Tambahkan header <b>Nama Tim</b> dan satu tim per baris. Maksimal 7 tim.</span></div></div>
+        </div>
+        <div id="champion-content"></div>
+        <p class="bracket-footnote"><b>✳</b> Bye diberikan otomatis kepada unggulan teratas bila jumlah tim bukan pangkat dua. Urutan unggulan mengikuti urutan roster.</p>
+      </section>
+
+      <section class="guide-panel">
+        <div class="guide-icon" aria-hidden="true">⌁</div>
+        <div class="guide-copy">
+          <p class="eyebrow compact"><i></i> FORMAT DATA SPREADSHEET</p>
+          <h2>MUDAH <em>DIUPDATE</em></h2>
+          <p><b>Roster:</b> kolom wajib <code>Nama Tim</code> (alias: <code>Team</code>, <code>Tim</code>, <code>Squad</code>); satu tim per baris. Status seperti batal atau ditolak tidak dihitung.</p>
+          <p><b>Hasil (opsional):</b> pada tab terpisah, sediakan kolom <code>Tim 1</code>, <code>Tim 2</code>, <code>Skor 1</code>, <code>Skor 2</code>, serta opsional <code>Pemenang</code>/<code>Status</code>. Hasil dipasangkan berdasarkan nama kedua tim.</p>
+        </div>
+        <div class="guide-stamp">READ<br>ONLY<span>·</span></div>
+      </section>
+    </main>
+
+    <footer class="footer"><span>SIDRAP ARENA <i>×</i> SMAN 9 SIDRAP</span><span>DATA DIBACA DARI GOOGLE SHEETS <b>·</b> REFRESH OTOMATIS 30S</span></footer>
+  </div>
+</body>
+</html>
