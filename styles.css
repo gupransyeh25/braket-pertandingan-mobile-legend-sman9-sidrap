@@ -394,3 +394,41 @@ body {
   .hero::before { background: linear-gradient(180deg, rgba(37, 55, 153, .98) 0%, rgba(62, 58, 166, .91) 50%, rgba(73, 60, 162, .2) 73%, transparent 100%); }
   .hero-index { display: none; }
 }
+
+/* Improve legibility for secondary labels and supporting information. */
+body { font-size: 15px; }
+.brand-copy small { font-size: 10px; }
+.season-tag, .connection { font-size: 10px; }
+.eyebrow { font-size: 11px; }
+.eyebrow.compact { font-size: 10px; }
+.hero-description { font-size: 14px; }
+.hero-footnote { font-size: 10px; }
+.hero-index { font-size: 10px; }
+.metric-label { font-size: 10px; }
+.metric-detail { font-size: 10px; }
+.metric-card .metric-time { font-size: 13px; }
+.source-lock { font-size: 10px; }
+.source-field { font-size: 10px; }
+.source-field small { font-size: 9px; }
+.source-field input { font-size: 13px; }
+.button { font-size: 10px; }
+.source-help { font-size: 12px; }
+.sync-message { font-size: 11px; }
+.bracket-legend { font-size: 10px; }
+.empty-state > p:not(.eyebrow) { font-size: 12px; }
+.empty-note { font-size: 11px; }
+.round-title { font-size: 10px; }
+.match-topline { font-size: 9px; }
+.match-team { font-size: 12px; }
+.bracket-footnote { font-size: 11px; }
+.champion-label { font-size: 10px; }
+.guide-copy p:not(.eyebrow) { font-size: 12px; }
+.guide-copy code { font-size: 10px; }
+.guide-stamp { font-size: 12px; }
+.footer { font-size: 10px; }
+
+@media (max-width: 430px) {
+  .connection { font-size: 9px; }
+  .brand-copy small { font-size: 9px; letter-spacing: 1px; }
+  .footer { font-size: 10px; }
+}
