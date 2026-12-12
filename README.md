@@ -2,6 +2,8 @@
 
 Aplikasi bracket turnamen statis tanpa dependensi untuk SMAN 9 Sidrap. Aplikasi hanya membaca spreadsheet Google publik; tidak mengubah spreadsheet. Belum ada roster yang dimasukkan ke aplikasi: tab yang tersedia saat ini berisi panduan.
 
+Ilustrasi guardian pada halaman utama dibuat khusus untuk situs ini dengan gaya fantasi MOBA, bukan artwork atau karakter resmi Mobile Legends.
+
 ## Menjalankan lokal
 
 Jalankan server HTTP dari folder proyek (browser memerlukan origin HTTP untuk mengambil data Google Sheets):
