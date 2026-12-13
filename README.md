@@ -1,6 +1,6 @@
 # Sidrap Arena — Bagan Turnamen
 
-Aplikasi bracket turnamen statis tanpa dependensi untuk SMAN 9 Sidrap. Aplikasi hanya membaca spreadsheet Google publik; tidak mengubah spreadsheet. Belum ada roster yang dimasukkan ke aplikasi: tab yang tersedia saat ini berisi panduan.
+Aplikasi bracket turnamen statis tanpa dependensi untuk SMAN 9 Sidrap. Aplikasi membaca spreadsheet Google publik dan tidak mengubahnya; admin mengelola roster dan hasil langsung di spreadsheet. Tab yang tersedia saat ini berisi panduan.
 
 Wallpaper hero pada halaman utama disediakan oleh pengguna; pengguna mengonfirmasi memiliki hak atau izin untuk memublikasikannya pada situs ini.
 
@@ -16,11 +16,11 @@ Buka `http://localhost:4173`. Data diperiksa ulang setiap 30 detik dan dapat dip
 
 ## Format spreadsheet
 
-- **Tab roster:** satu tim per baris, dengan header `Nama Tim`, `Team Name`, `Team`, `Tim`, `Squad`, `Nama Squad`, atau `Nama Regu`. Kolom `Status` bersifat opsional; status batal, ditolak, dan tidak valid tidak dihitung. Bagan mendukung 4–7 nama tim unik.
-- **Tab hasil (opsional):** masukkan GID tab hasil secara terpisah di aplikasi. Header wajib `Tim 1` / `Team 1` dan `Tim 2` / `Team 2`; header opsional `Skor 1`, `Skor 2`, `Pemenang`, dan `Status`. Hasil dicocokkan berdasarkan pasangan nama tim.
+- **Tab roster:** tepat enam tim unik, satu tim per baris, dengan header `Nama Tim`, `Team Name`, `Team`, `Tim`, `Squad`, `Nama Squad`, atau `Nama Regu`. Kolom `Status` bersifat opsional; status batal, ditolak, dan tidak valid tidak dihitung. Urutan roster menentukan unggulan; unggulan pertama dan kedua mendapat bye.
+- **Tab hasil (opsional):** masukkan GID tab hasil secara terpisah di aplikasi. Header wajib `Tim 1` / `Team 1` dan `Tim 2` / `Team 2`; header opsional `Skor 1`, `Skor 2`, `ID Match`, `Pemenang`, dan `Status`. Admin menambahkan hasil pertandingan yang sudah dimainkan. Hasil dicocokkan berdasarkan pasangan nama tim; isi ID dari kartu (misalnya `W1-2`) jika pasangan yang sama bertemu lagi, seperti di Grand Final. Tandai pertandingan aktif sebagai `Berlangsung` agar belum memajukan tim.
 - GID adalah angka setelah `gid=` pada URL Google Sheets. Masukkan GID tab roster di panel sumber setelah tab roster tersedia; tab yang saat ini aktif hanya berisi panduan. Preferensi disimpan di browser.
 
-Format bagan single elimination, dengan bye otomatis untuk unggulan teratas jika jumlah tim bukan pangkat dua. Urutan roster menentukan unggulan. Juara ditampilkan setelah pemenang final dapat ditentukan dari tab hasil.
+Bagan memakai format double elimination untuk enam tim: jalur pemenang, jalur pecundang, dan satu Grand Final tanpa reset. Hanya hasil dari pertandingan yang selesai memajukan tim. Juara ditampilkan setelah hasil Grand Final terbaca.
 
 ## Pengujian
 

@@ -3,6 +3,7 @@
 const SHEET_ID = "14twM6J3nbAtGrrl4pd_VY2c2OJlSgsL5f6rpSQKl9NQ";
 const DEFAULT_ROSTER_GID = "";
 const POLL_INTERVAL_MS = 30_000;
+const REQUIRED_TEAM_COUNT = 6;
 
 function parseCsv(text) {
   const rows = [];
@@ -62,6 +63,7 @@ function columnIndex(headers, aliases) {
 
 const ROSTER_HEADERS = ["nama tim", "nama team", "team name", "team", "tim", "squad", "nama squad", "nama regu"];
 const TEAM_ONE_HEADERS = ["tim 1", "team 1", "team a", "tim a"];
+const MATCH_ID_HEADERS = ["match id", "id match", "kode pertandingan", "match code"];
 
 function locateTable(rows, type) {
   const aliases = type === "roster" ? ROSTER_HEADERS : TEAM_ONE_HEADERS;
@@ -93,8 +95,8 @@ function parseTeams(csv) {
   }
 
   if (teams.length === 0) return { teams, state: "empty" };
-  if (teams.length < 4) return { teams, state: "too-few" };
-  if (teams.length > 7) return { teams, state: "too-many" };
+  if (teams.length < REQUIRED_TEAM_COUNT) return { teams, state: "too-few" };
+  if (teams.length > REQUIRED_TEAM_COUNT) return { teams, state: "too-many" };
   return { teams, state: "ready" };
 }
 
@@ -115,6 +117,7 @@ function parseMatches(csv) {
   const score2Index = columnIndex(headers, ["skor 2", "score 2", "skor tim 2", "score team 2", "skor b"]);
   const winnerIndex = columnIndex(headers, ["pemenang", "winner"]);
   const statusIndex = columnIndex(headers, ["status", "status pertandingan", "match status"]);
+  const matchIdIndex = columnIndex(headers, MATCH_ID_HEADERS);
   const matches = [];
 
   for (const row of table.data) {
@@ -122,6 +125,7 @@ function parseMatches(csv) {
     const team2 = String(row[team2Index] || "").trim();
     if (!team1 || !team2) continue;
     matches.push({
+      matchId: matchIdIndex === -1 ? "" : String(row[matchIdIndex] || "").trim(),
       team1,
       team2,
       score1: score1Index === -1 ? null : numericScore(row[score1Index]),
@@ -141,54 +145,114 @@ function matchKey(team1, team2) {
   return [normalizeName(team1), normalizeName(team2)].sort().join("::");
 }
 
+function normalizeMatchId(value) {
+  return String(value || "").trim().toLowerCase().replace(/[\s_-]+/g, "");
+}
+
+function indexResults(resultRows) {
+  const byId = new Map();
+  const byPairGroups = new Map();
+  for (const result of resultRows) {
+    if (result.matchId) byId.set(normalizeMatchId(result.matchId), result);
+    const key = matchKey(result.team1, result.team2);
+    const group = byPairGroups.get(key) || [];
+    group.push(result);
+    byPairGroups.set(key, group);
+  }
+  const byPair = new Map();
+  for (const [key, group] of byPairGroups) {
+    if (group.length === 1 && !group[0].matchId) byPair.set(key, group[0]);
+  }
+  return { byId, byPair };
+}
+
 function resultFor(result, team1, team2) {
-  if (!result) return { status: "upcoming", winner: "", score1: null, score2: null };
+  if (!result) return { status: "upcoming", winner: "", loser: "", score1: null, score2: null };
   const reversed = normalizeName(result.team1) === normalizeName(team2);
   const score1 = reversed ? result.score2 : result.score1;
   const score2 = reversed ? result.score1 : result.score2;
   const explicitWinner = normalizeName(result.winner);
-  const winner = explicitWinner === normalizeName(team1) ? team1
+  const declaredWinner = explicitWinner === normalizeName(team1) ? team1
     : explicitWinner === normalizeName(team2) ? team2
       : score1 !== null && score2 !== null && score1 !== score2 ? (score1 > score2 ? team1 : team2)
         : "";
   const liveStatuses = new Set(["live", "berlangsung", "sedang berlangsung", "in progress"]);
   const completedStatuses = new Set(["selesai", "completed", "complete", "final"]);
   const status = liveStatuses.has(result.status) ? "live"
-    : winner || completedStatuses.has(result.status) || (score1 !== null && score2 !== null) ? "completed"
+    : declaredWinner || completedStatuses.has(result.status) || (score1 !== null && score2 !== null) ? "completed"
       : "upcoming";
-  return { status, winner, score1, score2 };
+  const winner = status === "live" ? "" : declaredWinner;
+  const loser = winner ? (winner === team1 ? team2 : team1) : "";
+  return { status, winner, loser, score1, score2 };
+}
+
+function createMatch(id, number, team1, team2, results) {
+  const match = { id, number, team1: team1 || "", team2: team2 || "" };
+  if (!team1 || !team2) {
+    return { ...match, status: "tbd", winner: "", loser: "", score1: null, score2: null };
+  }
+  const pair = matchKey(team1, team2);
+  const idResult = results.byId.get(normalizeMatchId(id));
+  const result = idResult && matchKey(idResult.team1, idResult.team2) === pair
+    ? idResult
+    : results.byPair.get(pair);
+  return { ...match, ...resultFor(result, team1, team2) };
+}
+
+function createBye(id, number, team) {
+  return team
+    ? { id, number, team1: team, team2: "", status: "bye", winner: team, loser: "", score1: null, score2: null }
+    : { id, number, team1: "", team2: "", status: "tbd", winner: "", loser: "", score1: null, score2: null };
 }
 
 function buildBracket(teams, resultRows = []) {
-  const slotCount = teams.length <= 4 ? 4 : 8;
-  const seedSlots = slotCount === 4 ? [0, 2, 3, 1] : [0, 6, 4, 2, 3, 5, 7];
-  const slots = Array(slotCount).fill(null);
-  teams.forEach((team, index) => {
-    slots[seedSlots[index]] = team;
-  });
-  const results = new Map(resultRows.map((item) => [matchKey(item.team1, item.team2), item]));
-  const rounds = [];
-  let previous = [];
-
-  for (let roundIndex = 0; roundIndex < Math.log2(slotCount); roundIndex += 1) {
-    const matches = [];
-    for (let matchIndex = 0; matchIndex < slotCount / (2 ** (roundIndex + 1)); matchIndex += 1) {
-      const team1 = roundIndex === 0 ? slots[matchIndex * 2] : previous[matchIndex * 2].winner || "";
-      const team2 = roundIndex === 0 ? slots[matchIndex * 2 + 1] : previous[matchIndex * 2 + 1].winner || "";
-      let outcome;
-      if (!team1 && !team2) outcome = { status: "tbd", winner: "", score1: null, score2: null };
-      else if (!team1 || !team2) outcome = { status: "bye", winner: team1 || team2, score1: null, score2: null };
-      else outcome = resultFor(results.get(matchKey(team1, team2)), team1, team2);
-      matches.push({ number: matchIndex + 1, team1: team1 || "", team2: team2 || "", ...outcome });
-    }
-    rounds.push(matches);
-    previous = matches;
+  if (teams.length !== REQUIRED_TEAM_COUNT) {
+    return { winnersRounds: [], losersRounds: [], grandFinal: null, champion: "", state: "invalid-team-count" };
   }
 
-  const roundNames = slotCount === 4 ? ["Semifinal", "Grand Final"] : ["Perempat Final", "Semifinal", "Grand Final"];
+  const results = indexResults(resultRows);
+  const winnersRoundOne = [
+    createBye("w1-1", 1, teams[0]),
+    createMatch("w1-2", 2, teams[3], teams[4], results),
+    createMatch("w1-3", 3, teams[2], teams[5], results),
+    createBye("w1-4", 4, teams[1])
+  ];
+  const winnersSemifinals = [
+    createMatch("w2-1", 1, winnersRoundOne[0].winner, winnersRoundOne[1].winner, results),
+    createMatch("w2-2", 2, winnersRoundOne[2].winner, winnersRoundOne[3].winner, results)
+  ];
+  const winnersFinal = createMatch("wf-1", 1, winnersSemifinals[0].winner, winnersSemifinals[1].winner, results);
+
+  const losersRoundOne = [
+    createMatch("l1-1", 1, winnersRoundOne[1].loser, winnersRoundOne[2].loser, results)
+  ];
+  const semifinalLosers = winnersSemifinals.map((match) => match.loser).filter(Boolean);
+  const seededSemifinalLosers = semifinalLosers.sort((teamA, teamB) => teams.indexOf(teamA) - teams.indexOf(teamB));
+  const losersRoundTwo = [
+    createMatch("l2-1", 1, losersRoundOne[0].winner, seededSemifinalLosers[1], results),
+    createBye("l2-2", 2, seededSemifinalLosers[0])
+  ];
+  const losersRoundThree = [
+    createMatch("l3-1", 1, losersRoundTwo[0].winner, losersRoundTwo[1].winner, results)
+  ];
+  const losersFinal = createMatch("lf-1", 1, losersRoundThree[0].winner, winnersFinal.loser, results);
+  const grandFinal = createMatch("gf-1", 1, winnersFinal.winner, losersFinal.winner, results);
+
   return {
-    rounds: rounds.map((matches, index) => ({ name: roundNames[index], matches })),
-    champion: rounds[rounds.length - 1][0].winner || ""
+    winnersRounds: [
+      { name: "Babak 1", matches: winnersRoundOne },
+      { name: "Semifinal", matches: winnersSemifinals },
+      { name: "Final Jalur Pemenang", matches: [winnersFinal] }
+    ],
+    losersRounds: [
+      { name: "Babak 1", matches: losersRoundOne },
+      { name: "Babak 2", matches: losersRoundTwo },
+      { name: "Babak 3", matches: losersRoundThree },
+      { name: "Final Jalur Pecundang", matches: [losersFinal] }
+    ],
+    grandFinal,
+    champion: grandFinal.winner || "",
+    state: "ready"
   };
 }
 
@@ -315,9 +379,9 @@ function initApp() {
       } else if (rosterState.state === "empty") {
         setMessage(`Kolom roster terbaca pada gid=${rosterGid}, tetapi belum ada tim yang dapat dihitung.${resultWarning}`, "warning");
       } else if (rosterState.state === "too-few") {
-        setMessage(`Baru ${count} tim valid ditemukan; minimal 4 tim diperlukan untuk membentuk bagan.${resultWarning}`, "warning");
+        setMessage(`Baru ${count} tim valid ditemukan; bagan membutuhkan tepat 6 tim.${resultWarning}`, "warning");
       } else {
-        setMessage(`${count} tim ditemukan; batas bagan adalah maksimal 7 tim.${resultWarning}`, "warning");
+        setMessage(`${count} tim ditemukan; bagan membutuhkan tepat 6 tim.${resultWarning}`, "warning");
       }
     } catch (error) {
       setConnection("error", "SUMBER TIDAK TERJANGKAU");
@@ -342,9 +406,9 @@ function initApp() {
       loading: ["MENGAMBIL DATA", "MENGHUBUNGKAN<br>KE ARENA", "Sedang membaca roster dari Google Sheets…"],
       "missing-gid": ["GID TAB DIBUTUHKAN", "PILIH TAB<br>ROSTER TERLEBIH DAHULU", "Tab spreadsheet yang tersedia saat ini berisi panduan, bukan roster. Masukkan GID tab roster saat daftar tim sudah tersedia."],
       "missing-header": ["TAB ROSTER BELUM SIAP", "TUNGGU DAFTAR<br>PARA PENANTANG", "Tab yang dipilih belum memuat header roster. Pilih tab roster atau tambahkan kolom Nama Tim."],
-      "too-few": ["PESERTA BELUM CUKUP", "BUTUH MINIMAL<br>4 PENANTANG", `Saat ini baru ${rosterState.teams.length} tim valid terdaftar. Bagan akan aktif setelah jumlahnya mencapai minimal 4 tim.`],
-      "too-many": ["BATAS PESERTA TERLEWATI", "MAKSIMAL 7<br>PENANTANG", `Ditemukan ${rosterState.teams.length} tim. Kurangi roster hingga maksimal 7 tim untuk membentuk bagan.`],
-      empty: ["ROSTER BELUM TERSEDIA", "ARENA MENUNGGU<br>PARA PENANTANG", "Belum ada data tim pada tab roster. Bagan akan terbentuk otomatis setelah sedikitnya 4 tim terdaftar di spreadsheet."]
+      "too-few": ["PESERTA BELUM CUKUP", "BUTUH TEPAT<br>6 PENANTANG", `Saat ini baru ${rosterState.teams.length} tim valid terdaftar. Tambahkan tim hingga roster berisi tepat 6 tim.`],
+      "too-many": ["JUMLAH TIM BERLEBIH", "BUTUH TEPAT<br>6 PENANTANG", `Ditemukan ${rosterState.teams.length} tim. Sesuaikan roster hingga tepat 6 tim untuk membentuk bagan.`],
+      empty: ["ROSTER BELUM TERSEDIA", "ARENA MENUNGGU<br>PARA PENANTANG", "Belum ada data tim pada tab roster. Bagan akan terbentuk otomatis setelah tepat 6 tim terdaftar."]
     };
     const copy = messages[rosterState.state] || messages.empty;
     const wrapper = node("div", "empty-state");
@@ -360,7 +424,7 @@ function initApp() {
     const note = node("div", "empty-note");
     note.append(node("i", "", "i"));
     const noteText = node("span");
-    noteText.append(document.createTextNode("Format: "), node("b", "", "Nama Tim"), document.createTextNode(" + satu tim per baris. GID tab dapat diatur di atas."));
+    noteText.append(document.createTextNode("Roster harus berisi tepat 6 tim. Format kolom: "), node("b", "", "Nama Tim"), document.createTextNode(" + satu tim per baris."));
     note.append(noteText);
     wrapper.append(emblem, eyebrow, heading, description, note);
     return wrapper;
@@ -369,7 +433,7 @@ function initApp() {
   function renderMatch(match) {
     const card = node("article", "match-card");
     const topline = node("div", "match-topline");
-    topline.append(node("span", "", `MATCH ${String(match.number).padStart(2, "0")}`));
+    topline.append(node("span", "", `ID ${match.id.toUpperCase()}`));
     const labels = { upcoming: "TERJADWAL", live: "LIVE", completed: "SELESAI", bye: "BYE", tbd: "MENUNGGU" };
     topline.append(node("span", `match-status status-${match.status}`, labels[match.status] || "MENUNGGU"));
     card.append(topline);
@@ -385,9 +449,26 @@ function initApp() {
     return card;
   }
 
+  function renderBracketPath(title, rounds, className) {
+    const path = node("section", `bracket-path ${className}`);
+    path.append(node("h3", "bracket-path-title", title));
+    const board = node("div", "bracket-board");
+    rounds.forEach((round) => {
+      const column = node("section", "bracket-round");
+      column.setAttribute("aria-label", round.name);
+      column.append(node("h4", "round-title", round.name));
+      const matches = node("div", "round-matches");
+      round.matches.forEach((match) => matches.append(renderMatch(match)));
+      column.append(matches);
+      board.append(column);
+    });
+    path.append(board);
+    return path;
+  }
+
   function render() {
     const valid = rosterState.state === "ready";
-    teamCount.innerHTML = valid ? `${rosterState.teams.length}<small> / 7</small>` : `—<small> / 7</small>`;
+    teamCount.innerHTML = valid ? `${rosterState.teams.length}<small> / 6</small>` : `—<small> / 6</small>`;
     teamCountDetail.textContent = valid ? "PESERTA DALAM BAGAN" : "MENUNGGU DATA ROSTER";
     bracketContent.replaceChildren();
     championContent.replaceChildren();
@@ -396,17 +477,14 @@ function initApp() {
       return;
     }
     const bracket = buildBracket(rosterState.teams, resultRows);
-    const board = node("div", "bracket-board");
-    bracket.rounds.forEach((round) => {
-      const column = node("section", "bracket-round");
-      column.setAttribute("aria-label", round.name);
-      column.append(node("h3", "round-title", round.name));
-      const matches = node("div", "round-matches");
-      round.matches.forEach((match) => matches.append(renderMatch(match)));
-      column.append(matches);
-      board.append(column);
-    });
-    bracketContent.append(board);
+    bracketContent.append(
+      renderBracketPath("JALUR PEMENANG", bracket.winnersRounds, "winners-path"),
+      renderBracketPath("JALUR PECUNDANG", bracket.losersRounds, "losers-path")
+    );
+    const finalSection = node("section", "grand-final-section");
+    finalSection.append(node("h3", "bracket-path-title", "GRAND FINAL · TANPA RESET"));
+    finalSection.append(renderMatch(bracket.grandFinal));
+    bracketContent.append(finalSection);
     if (bracket.champion) {
       const banner = node("div", "champion-banner");
       banner.append(node("span", "champion-crown", "♛"), node("span", "champion-label", "JUARA TURNAMEN"), node("strong", "champion-name", bracket.champion));
